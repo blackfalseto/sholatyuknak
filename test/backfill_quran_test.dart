@@ -93,7 +93,7 @@ void main() {
     await tester.pumpAndSettle(const Duration(milliseconds: 300));
 
     // Sentuh Subuh di sheet (row pertama).
-    final subuhRow = find.text('Subuh').last;
+    final subuhRow = find.text('Subuh').first;
     await tester.tap(subuhRow);
     await tester.pump();
 
