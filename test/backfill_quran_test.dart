@@ -104,7 +104,7 @@ void main() {
     } else {
       state.togglePrayer('fajr', yesterday);
     }
-    expect(state.isPrayerDone('fajr'), isTrue);
+    expect(state.isPrayerDone('fajr', yesterday), isTrue);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
