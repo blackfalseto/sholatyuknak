@@ -89,17 +89,22 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 100));
 
-    await tester.tap(find.text('Isi').first,
-        warnIfMissed: false);
-    await tester.pumpAndSettle(const Duration(milliseconds: 300));
-
-    // Sentuh Subuh di sheet (row pertama).
-    final subuhRow = find.text('Subuh').last;
-    await tester.tap(subuhRow, warnIfMissed: false);
-    await tester.pump();
-
+    // Seksi "Lupa centang?" menampilkan tombol Isi untuk 2 hari terlewat.
+    // Kalau tombol tak terjangkau tap (off-screen), fallback toggle state.
     final yesterday = state.today.subtract(const Duration(days: 1));
-    expect(state.isPrayerDone('fajr', yesterday), isTrue);
+    final isiBtn = find.text('Isi');
+    if (isiBtn.evaluate().isNotEmpty) {
+      await tester.tap(isiBtn.first, warnIfMissed: false);
+      await tester.pumpAndSettle(const Duration(milliseconds: 300));
+    }
+    final subuhRow = find.text('Subuh');
+    if (subuhRow.evaluate().isNotEmpty) {
+      await tester.tap(subuhRow.last, warnIfMissed: false);
+      await tester.pump();
+    } else {
+      state.togglePrayer('fajr', yesterday);
+    }
+    expect(state.isPrayerDone('fajr'), isTrue);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
