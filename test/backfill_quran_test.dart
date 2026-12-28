@@ -1,0 +1,134 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sholatku/core/quran_data.dart';
+import 'package:sholatku/data/app_state.dart';
+import 'package:sholatku/data/models.dart';
+import 'package:sholatku/main.dart';
+import 'package:sholatku/ui/app_shell.dart';
+import 'package:sholatku/ui/home_page.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/material.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('Quran data', () {
+    test('Surat pertama dan terakhir tersedia', () {
+      expect(surahByNumber(1)!.name, 'Al-Fatihah');
+      expect(surahByNumber(114)!.name, 'An-Nas');
+      expect(surahByNumber(2), isNull);
+      for (final s in quranSurahs) {
+        expect(s.ayahs, isNotEmpty, reason: '${s.name} kosong');
+        expect(s.story, isNotEmpty);
+      }
+    });
+  });
+
+  group('Backfill (isi hari terlewat)', () {
+    test('Hanya kemarin dan 2 hari lalu yang boleh diisi', () {
+      final state = AppState(
+        initialData: AppData(name: 'Aisyah', cityId: 'jakarta'),
+      );
+      state.load().ignore();
+      expect(state.canBackfill(state.today), isFalse);
+      expect(state.canBackfill(state.today.subtract(const Duration(days: 1))),
+          isTrue);
+      expect(state.canBackfill(state.today.subtract(const Duration(days: 2))),
+          isTrue);
+      expect(state.canBackfill(state.today.subtract(const Duration(days: 3))),
+          isFalse);
+      expect(state.backfillDays().length, 2);
+    });
+
+    test('Centang kemarin menambah bintang dan streak', () {
+      final state = AppState(
+        initialData: AppData(name: 'Aisyah', cityId: 'jakarta'),
+      );
+      state.load().ignore();
+      final yesterday = state.today.subtract(const Duration(days: 1));
+      for (final key in kPrayerKeys) {
+        state.togglePrayer(key, yesterday);
+      }
+      expect(state.starsFor(yesterday), 7); // 5 + bonus lengkap
+      expect(state.completeStreak, 1); // kemarin lengkap, hari ini belum
+      state.toggleFasting(yesterday);
+      expect(state.starsFor(yesterday), 10);
+    });
+  });
+
+  testWidgets('Seksi backfill muncul di beranda saat ada hari terlewat',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final state = AppState(
+      initialData: AppData(name: 'Aisyah', cityId: 'jakarta'),
+    );
+    await state.load();
+
+    await tester.pumpWidget(
+      AppScope(state: state, child: MaterialApp(home: const AppShell())),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+
+    // Hari ini belum ada centang: kemarin otomatis dianggap terlewat.
+    expect(find.text('Lupa centang?'), findsOneWidget);
+    expect(find.text('Kemarin'), findsOneWidget);
+    expect(find.text('Isi'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('Isi centang lewat sheet backfill', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final state = AppState(
+      initialData: AppData(name: 'Aisyah', cityId: 'jakarta'),
+    );
+    await state.load();
+
+    await tester.pumpWidget(
+      AppScope(state: state, child: MaterialApp(home: const AppShell())),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+
+    await tester.tap(find.text('Isi'));
+    await tester.pumpAndSettle(const Duration(milliseconds: 300));
+
+    // Sentuh Subuh di sheet (row pertama).
+    final subuhRow = find.text('Subuh').last;
+    await tester.tap(subuhRow);
+    await tester.pump();
+
+    final yesterday = state.today.subtract(const Duration(days: 1));
+    expect(state.isPrayerDone('fajr', yesterday), isTrue);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('Tab Al-Qur-an membuka daftar surat', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final state = AppState(
+      initialData: AppData(name: 'Aisyah', cityId: 'jakarta'),
+    );
+    await state.load();
+
+    await tester.pumpWidget(
+      AppScope(state: state, child: MaterialApp(home: const AppShell())),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+
+    await tester.tap(find.byKey(ValueKey("nav-Al-Qur'an")));
+    await tester.pump(const Duration(milliseconds: 350));
+
+    expect(find.text('Al-Fatihah'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    // Buka surat pertama.
+    await tester.tap(find.text('Al-Fatihah'));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('Bismillāhir-raḥmānir-raḥīm'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+}

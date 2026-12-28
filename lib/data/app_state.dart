@@ -112,6 +112,22 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Lupa centang aktivitas hari sebelumnya? Beranda boleh membuka
+  /// pengisian untuk hari lain maksimal 2 hari ke belakang (kemarin
+  /// dan hari sebelumnya), supaya bintang tetap bisa dicatat.
+  static const maxBackfillDays = 2;
+
+  bool canBackfill(DateTime date) {
+    final diff = today.difference(date).inDays;
+    return diff >= 1 && diff <= maxBackfillDays;
+  }
+
+  /// Hari-hari terakhir yang masih boleh diisi ulang (kemarin, dst).
+  List<DateTime> backfillDays() => [
+        for (var i = 1; i <= maxBackfillDays; i++)
+          today.subtract(Duration(days: i)),
+      ];
+
   bool isFasting(DateTime date) => logFor(date).fasting;
 
   FastingMode fastingModeFor(DateTime date) => logFor(date).fastingMode;

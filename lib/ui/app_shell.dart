@@ -4,6 +4,7 @@ import '../core/theme.dart';
 import 'fasting_page.dart';
 import 'home_page.dart';
 import 'progress_page.dart';
+import 'quran_page.dart';
 import 'schedule_page.dart';
 
 class AppShell extends StatefulWidget {
@@ -19,6 +20,7 @@ class _AppShellState extends State<AppShell> {
   static const _pages = [
     HomePage(),
     SchedulePage(),
+    QuranPage(),
     FastingPage(),
     ProgressPage(),
   ];
@@ -26,6 +28,7 @@ class _AppShellState extends State<AppShell> {
   static const _tabs = [
     ('Beranda', 'assets/icons/nav_home.png'),
     ('Jadwal', 'assets/icons/nav_schedule.png'),
+    ("Al-Qur'an", 'assets/icons/nav_quran.png'),
     ('Puasa', 'assets/icons/nav_fasting.png'),
     ('Bintang', 'assets/icons/nav_stars.png'),
   ];

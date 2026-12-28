@@ -29,7 +29,7 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 250));
 
-    for (final label in ['Jadwal', 'Puasa', 'Bintang']) {
+    for (final label in ['Jadwal', 'Puasa', 'Bintang', "Al-Qur'an"]) {
       await tester.tap(navItem(label));
       await tester.pump(const Duration(milliseconds: 350));
       expect(tester.takeException(), isNull,
