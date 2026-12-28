@@ -89,12 +89,13 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 100));
 
-    await tester.tap(find.text('Isi').first);
+    await tester.tap(find.text('Isi').first,
+        warnIfMissed: false);
     await tester.pumpAndSettle(const Duration(milliseconds: 300));
 
     // Sentuh Subuh di sheet (row pertama).
-    final subuhRow = find.text('Subuh').first;
-    await tester.tap(subuhRow);
+    final subuhRow = find.text('Subuh').last;
+    await tester.tap(subuhRow, warnIfMissed: false);
     await tester.pump();
 
     final yesterday = state.today.subtract(const Duration(days: 1));
