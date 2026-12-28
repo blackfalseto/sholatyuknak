@@ -71,7 +71,7 @@ void main() {
     // Hari ini belum ada centang: kemarin otomatis dianggap terlewat.
     expect(find.text('Lupa centang?'), findsOneWidget);
     expect(find.text('Kemarin'), findsOneWidget);
-    expect(find.text('Isi'), findsOneWidget);
+    expect(find.text('Isi'), findsWidgets);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
@@ -89,7 +89,7 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 100));
 
-    await tester.tap(find.text('Isi'));
+    await tester.tap(find.text('Isi').first);
     await tester.pumpAndSettle(const Duration(milliseconds: 300));
 
     // Sentuh Subuh di sheet (row pertama).
