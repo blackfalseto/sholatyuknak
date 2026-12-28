@@ -4,7 +4,7 @@ import 'package:sholatku/data/app_state.dart';
 import 'package:sholatku/data/models.dart';
 import 'package:sholatku/main.dart';
 import 'package:sholatku/ui/app_shell.dart';
-import 'package:sholatku/ui/home_page.dart';
+import 'package:sholatku/ui/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 

@@ -707,16 +707,16 @@ class _BackfillSheet extends StatelessWidget {
 }
 
 class _BackfillPrayerRow extends StatelessWidget {
-  final String key;
+  final String prayerKey;
   final DateTime date;
 
-  const _BackfillPrayerRow({required this.key, required this.date});
+  const _BackfillPrayerRow({required this.prayerKey, required this.date});
 
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
-    final done = state.isPrayerDone(key, date);
-    final label = kPrayerShort[key] ?? key;
+    final done = state.isPrayerDone(prayerKey, date);
+    final label = kPrayerShort[prayerKey] ?? prayerKey;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -736,7 +736,7 @@ class _BackfillPrayerRow extends StatelessWidget {
           child: Row(
             children: [
               Image.asset(
-                kPrayerIcon[key] ?? kPrayerIcon['fajr']!,
+                kPrayerIcon[prayerKey] ?? kPrayerIcon['fajr']!,
                 width: 26,
                 height: 26,
               ),

@@ -320,7 +320,7 @@ const List<QuranSurah> kQuranSurahs = [
       QuranAyah(
         number: 2,
         arabic: 'عَنِ النَّبَإِ الْعَظِيمِ',
-        latin: '\'Anin-naba\'il-\''aẓīm',
+        latin: '\'Anin-naba\'il-\'aẓīm',
         translation: 'Tentang berita yang besar.',
       ),
       QuranAyah(

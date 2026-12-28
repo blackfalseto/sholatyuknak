@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../core/prayer_times.dart';
 import '../core/theme.dart';
 
 const Map<String, String> kPrayerIcon = {
