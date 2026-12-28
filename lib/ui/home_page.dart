@@ -695,7 +695,7 @@ class _BackfillSheet extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             ...kPrayerKeys.map(
-              (key) => _BackfillPrayerRow(key: key, date: date),
+              (key) => _BackfillPrayerRow(prayerKey: key, date: date),
             ),
             const SizedBox(height: 8),
             _BackfillFastingRow(date: date),
@@ -721,7 +721,7 @@ class _BackfillPrayerRow extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: GestureDetector(
-        onTap: () => state.togglePrayer(key, date),
+        onTap: () => state.togglePrayer(prayerKey, date),
         behavior: HitTestBehavior.opaque,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
