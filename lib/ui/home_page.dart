@@ -642,8 +642,7 @@ class _DateHeader extends StatelessWidget {
   const _DateHeader({required this.today, required this.hijri});
 
   String get _dateLabel {
-    final isToday = DateTime.now().day == today.day;
-    final prefix = isToday ? 'Hari ini' : weekdayName(today);
+    final prefix = weekdayName(today);
     return '$prefix, ${today.day} ${monthNames[today.month - 1]}';
   }
 
@@ -813,6 +812,7 @@ class _TimeRow extends StatelessWidget {
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
               child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
                     label,
@@ -833,16 +833,13 @@ class _TimeRow extends StatelessWidget {
                     ),
                   ] else if (isNext) ...[
                     const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        'dalam ${_timeLeft(now)}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.tealDark,
-                        ),
+                    Text(
+                      'dalam ${_timeLeft(now)}',
+                      maxLines: 1,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.tealDark,
                       ),
                     ),
                   ],

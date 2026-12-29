@@ -21,7 +21,7 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 100));
 
-    expect(find.textContaining('Hari ini'), findsOneWidget);
+    expect(find.textContaining('Desember'), findsOneWidget);
     expect(find.text('Centang sholatmu'), findsOneWidget);
     expect(find.text('Subuh'), findsWidgets);
     expect(find.text('Kota Jakarta, Indonesia'), findsOneWidget);
