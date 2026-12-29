@@ -79,9 +79,13 @@ void main() {
       await tester.ensureVisible(lupa);
       await tester.pump(const Duration(milliseconds: 150));
     } else {
-      // Fallback: drag ListView beberapa kali ke bawah.
-      for (var i = 0; i < 5; i++) {
-        await tester.drag(find.byType(ListView), const Offset(0, -400));
+      // Fallback: drag ListView vertikal beberapa kali ke bawah.
+      final lists = find.byType(ListView);
+      final vertical = lists.evaluate().isNotEmpty
+          ? lists.first
+          : null;
+      for (var i = 0; i < 5 && vertical != null; i++) {
+        await tester.drag(vertical, const Offset(0, -400));
         await tester.pump(const Duration(milliseconds: 150));
         if (find.text('Lupa centang?').evaluate().isNotEmpty) break;
       }
@@ -117,7 +121,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 150));
     } else {
       for (var i = 0; i < 5; i++) {
-        await tester.drag(find.byType(ListView), const Offset(0, -400));
+        final lists = find.byType(ListView);
+        if (lists.evaluate().isEmpty) break;
+        await tester.drag(lists.first, const Offset(0, -400));
         await tester.pump(const Duration(milliseconds: 150));
         if (find.text('Isi').evaluate().isNotEmpty) break;
       }
