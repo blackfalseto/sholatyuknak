@@ -3,18 +3,41 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../core/content.dart';
 import '../core/fasting.dart';
 import '../core/hijri_date.dart';
 import '../core/next_prayer.dart';
+import '../core/prayer_times.dart';
 import '../core/theme.dart';
 import '../data/app_state.dart';
 import '../main.dart' show AppScope;
-import 'settings_page.dart';
 import 'widgets.dart';
 
-class HomePage extends StatelessWidget {
+/// Beranda ala aplikasi jadwal sholat: tanggal besar, lokasi + sumber
+/// perhitungan, lalu daftar waktu sholat dengan penanda "Sekarang" /
+/// hitung mundur.
+class HomePage extends StatefulWidget {
   const HomePage({super.key});
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -29,124 +52,33 @@ class HomePage extends StatelessWidget {
       now: DateTime.now(),
     );
     final fasting = fastingInfoFor(today, hijri);
-    final tip = tipForDay(today);
 
     return AppBackground(
       child: ListView(
         padding: const EdgeInsets.fromLTRB(18, 10, 18, 26),
         children: [
-          _Header(name: state.data.name, hijri: hijri, city: state.city.name),
+          _DateHeader(today: today, hijri: hijri),
+          const SizedBox(height: 14),
+          _LocationCard(city: state.city, methodLabel: state.method.label),
+          const SizedBox(height: 12),
+          _PrayerTimesCard(
+            times: times,
+            nextKey: next?.key,
+            state: state,
+            today: today,
+            fasting: fasting,
+          ),
           const SizedBox(height: 16),
           if (next != null) _NextPrayerCard(info: next),
-          const SizedBox(height: 20),
-          _PrayerSection(today: today),
-          const SizedBox(height: 14),
-          _BackfillSection(today: today),
-          const SizedBox(height: 18),
-          _FastingSection(
-            fasting: fasting,
-            today: today,
-            mode: state.fastingModeFor(today),
-          ),
-          const SizedBox(height: 18),
-          _LevelCard(state: state),
-          const SizedBox(height: 18),
-          MascotBubble(message: '${tip['text']}\n\n· ${tip['source']}'),
+          const SizedBox(height: 16),
+          _PrayerChecklist(state: state, today: today),
         ],
       ),
     );
   }
 }
 
-class _Header extends StatelessWidget {
-  final String name;
-  final HijriInfo hijri;
-  final String city;
-
-  const _Header({required this.name, required this.hijri, required this.city});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          width: 52,
-          height: 52,
-          padding: const EdgeInsets.all(5),
-          decoration: BoxDecoration(
-            color: AppColors.mint,
-            shape: BoxShape.circle,
-            border: Border.all(color: Colors.white, width: 2.5),
-          ),
-          child: Image.asset('assets/icons/nav_profile.png'),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Assalamu\'alaikum,',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.inkSoft,
-                ),
-              ),
-              Text(
-                '$name! 👋',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 21,
-                  fontWeight: FontWeight.w900,
-                  color: AppColors.ink,
-                  height: 1.15,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Row(
-                children: [
-                  const Icon(Icons.place_rounded,
-                      size: 12, color: AppColors.inkSoft),
-                  const SizedBox(width: 2),
-                  Flexible(
-                    child: Text(
-                      '$city · ${hijri.shortLabel}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: kCaptionStyle,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 6),
-        Material(
-          color: Colors.white,
-          shape: const CircleBorder(),
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const SettingsPage()),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(9),
-              child: Image.asset(
-                'assets/icons/nav_settings.png',
-                width: 26,
-                height: 26,
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
+/// Kartu sholat berikutnya dengan hitung mundur besar (diperbarui tiap detik).
 class _NextPrayerCard extends StatefulWidget {
   final NextPrayerInfo info;
 
@@ -178,7 +110,6 @@ class _NextPrayerCardState extends State<_NextPrayerCard> {
     final now = DateTime.now();
     final info = widget.info;
     final left = info.timeLeft(now);
-    final progress = info.progress(now);
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -228,7 +159,8 @@ class _NextPrayerCardState extends State<_NextPrayerCard> {
                   color: Colors.white.withOpacity(0.55),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: Image.asset(kPrayerIcon[info.key] ?? kPrayerIcon['fajr']!),
+                child: Image.asset(
+                    kPrayerIcon[info.key] ?? kPrayerIcon['fajr']!),
               ),
             ],
           ),
@@ -268,33 +200,16 @@ class _NextPrayerCardState extends State<_NextPrayerCard> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              const Icon(Icons.timer_outlined, size: 14, color: Colors.white),
-              const SizedBox(width: 5),
-              Expanded(
-                child: Text(
-                  left.isNegative
-                      ? 'Sudah masuk waktunya, yuk sholat!'
-                      : '${countdownLabel(left)} lagi! Yuk bersiap 🌙',
-                  maxLines: 2,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    height: 1.3,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          KidProgress(
-            value: progress,
-            color: Colors.white,
-            track: Colors.white.withOpacity(0.35),
-            height: 10,
+          const SizedBox(height: 6),
+          Text(
+            left.inHours > 0
+                ? '${left.inHours} jam ${(left.inMinutes % 60)} menit lagi'
+                : '${left.inMinutes} menit ${(left.inSeconds % 60)} detik lagi',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 13.5,
+              fontWeight: FontWeight.w800,
+            ),
           ),
         ],
       ),
@@ -302,255 +217,84 @@ class _NextPrayerCardState extends State<_NextPrayerCard> {
   }
 }
 
-class _PrayerSection extends StatelessWidget {
+/// Checklist sholat hari ini di bawah kartu jadwal: sentuh untuk centang.
+/// Ada juga seksi "Lupa centang?" untuk 2 hari sebelumnya.
+class _PrayerChecklist extends StatelessWidget {
+  final AppState state;
   final DateTime today;
 
-  const _PrayerSection({required this.today});
+  const _PrayerChecklist({required this.state, required this.today});
 
   @override
   Widget build(BuildContext context) {
-    final state = AppScope.of(context);
-    final times = state.todayTimes;
     final done = kPrayerKeys.where((k) => state.isPrayerDone(k, today)).length;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            const Expanded(
-              child: Text('Sholat Hari Ini', style: kTitleStyle),
-            ),
-            Pill(label: '$done/5', icon: Icons.check_rounded),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            for (final key in kPrayerKeys)
-              Expanded(
-                child: Padding(
-                  padding: EdgeInsets.only(right: key == kPrayerKeys.last ? 0 : 7),
-                  child: _PrayerCard(
-                    prayerKey: key,
-                    time: times[key],
-                    done: state.isPrayerDone(key, today),
-                    onTap: () => state.togglePrayer(key, today),
-                  ),
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        const Center(
-          child: Text(
-            'Sentuh kartunya kalau sudah sholat ya!',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: AppColors.inkSoft,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _PrayerCard extends StatefulWidget {
-  final String prayerKey;
-  final DateTime? time;
-  final bool done;
-  final VoidCallback onTap;
-
-  const _PrayerCard({
-    required this.prayerKey,
-    required this.time,
-    required this.done,
-    required this.onTap,
-  });
-
-  @override
-  State<_PrayerCard> createState() => _PrayerCardState();
-}
-
-class _PrayerCardState extends State<_PrayerCard> {
-  bool _burst = false;
-
-  void _handleTap() {
-    HapticFeedback.lightImpact();
-    widget.onTap();
-    if (!widget.done) setState(() => _burst = true);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final done = widget.done;
-    final tileColor =
-        kPrayerTileColor[widget.prayerKey] ?? AppColors.mint;
-
-    return GestureDetector(
-      onTap: _handleTap,
-      behavior: HitTestBehavior.opaque,
-      child: Stack(
-        alignment: Alignment.center,
-        clipBehavior: Clip.none,
-        children: [
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 220),
-            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 2),
-            decoration: BoxDecoration(
-              color: done ? Colors.white : tileColor,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: done ? AppColors.teal : Colors.white,
-                width: done ? 2.5 : 2,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.tealDark.withOpacity(done ? 0.16 : 0.07),
-                  blurRadius: 12,
-                  offset: const Offset(0, 5),
-                ),
-              ],
-            ),
-            child: Column(
-              children: [
-                Image.asset(
-                  kPrayerIcon[widget.prayerKey] ?? kPrayerIcon['dhuhr']!,
-                  height: 34,
-                  width: 34,
-                  fit: BoxFit.contain,
-                ),
-                const SizedBox(height: 4),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    kPrayerShort[widget.prayerKey] ?? widget.prayerKey,
-                    style: const TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w900,
-                      color: AppColors.ink,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 1),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    widget.time == null ? '--:--' : formatClock(widget.time!),
-                    style: const TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.inkSoft,
-                      fontFeatures: [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  width: 22,
-                  height: 22,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: done ? AppColors.teal : Colors.white,
-                    border: Border.all(
-                      color: done ? AppColors.teal : AppColors.border,
-                      width: 1.6,
-                    ),
-                  ),
-                  child: Icon(
-                    Icons.check_rounded,
-                    size: 14,
-                    color: done ? Colors.white : AppColors.border,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (_burst)
-            Positioned(
-              top: -4,
-              child: StarBurst(
-                onDone: () {
-                  if (mounted) setState(() => _burst = false);
-                },
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Seksi "Lupa centang?": izinkan mengisi sholat/puasa hari sebelumnya
-/// (maksimal 2 hari ke belakang) langsung dari Beranda.
-class _BackfillSection extends StatelessWidget {
-  final DateTime today;
-
-  const _BackfillSection({required this.today});
-
-  @override
-  Widget build(BuildContext context) {
-    final state = AppScope.of(context);
-    final days = state.backfillDays();
-    // Tampilkan hanya jika ada hari yang belum lengkap centangannya.
-    final pending = days
+    final pending = state
+        .backfillDays()
         .where((d) => kPrayerKeys.any((k) => !state.isPrayerDone(k, d)))
         .toList();
-    if (pending.isEmpty) return const SizedBox.shrink();
 
     return SoftCard(
-      padding: const EdgeInsets.all(16),
-      color: AppColors.amberSoft,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                width: 46,
-                height: 46,
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Icon(
-                  Icons.history_rounded,
-                  color: Color(0xFFB25E00),
-                  size: 26,
-                ),
-              ),
-              const SizedBox(width: 10),
               const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Lupa centang?',
-                      style: TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w900,
-                        color: AppColors.ink,
-                      ),
-                    ),
-                    Text(
-                      'Boleh isi sholat atau puasa 2 hari terakhir di sini.',
-                      style: kCaptionStyle,
-                    ),
-                  ],
-                ),
+                child: Text('Centang sholatmu', style: kSectionStyle),
               ),
+              Pill(label: '$done/5', icon: Icons.check_rounded),
             ],
           ),
-          const SizedBox(height: 10),
-          for (final date in pending)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: _BackfillDayRow(date: date),
+          const SizedBox(height: 2),
+          const Text(
+            'Ketuk untuk menandai sudah sholat.',
+            style: kCaptionStyle,
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final key in kPrayerKeys)
+                _Chip(
+                  label: kPrayerShort[key] ?? key,
+                  image: kPrayerIcon[key] ?? kPrayerIcon['dhuhr']!,
+                  done: state.isPrayerDone(key, today),
+                  onTap: () => state.togglePrayer(key, today),
+                ),
+            ],
+          ),
+          if (pending.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            const Row(
+              children: [
+                Icon(Icons.history_rounded,
+                    size: 16, color: Color(0xFFB25E00)),
+                SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'Lupa centang?',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w900,
+                      color: AppColors.ink,
+                    ),
+                  ),
+                ),
+              ],
             ),
+            const SizedBox(height: 2),
+            const Text(
+              'Boleh isi sholat 2 hari terakhir di sini.',
+              style: kCaptionStyle,
+            ),
+            const SizedBox(height: 8),
+            for (final date in pending)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: _BackfillDayRow(date: date),
+              ),
+          ],
         ],
       ),
     );
@@ -630,16 +374,7 @@ String _dayLabel(DateTime date, DateTime today) {
   final diff = today.difference(date).inDays;
   if (diff == 1) return 'Kemarin';
   if (diff == 2) return '2 hari lalu';
-  final weekday = [
-    'Senin',
-    'Selasa',
-    'Rabu',
-    'Kamis',
-    'Jumat',
-    'Sabtu',
-    'Minggu',
-  ][date.weekday - 1];
-  return '$weekday, ${date.day}/${date.month}';
+  return '${weekdayName(date)}, ${date.day}/${date.month}';
 }
 
 /// Sheet isi sholat + puasa untuk satu hari yang terlewat.
@@ -845,145 +580,40 @@ class _BackfillFastingRow extends StatelessWidget {
   }
 }
 
-class _FastingSection extends StatelessWidget {
-  final FastingInfo fasting;
+/// Baris atas: hari besar (mis. "Hari ini, 29 Desember") + hijriah.
+class _DateHeader extends StatelessWidget {
   final DateTime today;
-  final FastingMode mode;
+  final HijriInfo hijri;
 
-  const _FastingSection({
-    required this.fasting,
-    required this.today,
-    required this.mode,
-  });
+  const _DateHeader({required this.today, required this.hijri});
+
+  String get _dateLabel {
+    final isToday = DateTime.now().day == today.day;
+    final prefix = isToday ? 'Hari ini' : weekdayName(today);
+    return '$prefix, ${today.day} ${monthNames[today.month - 1]}';
+  }
 
   @override
   Widget build(BuildContext context) {
-    final state = AppScope.of(context);
-    final active = mode != FastingMode.none;
-
-    return SoftCard(
-      padding: const EdgeInsets.all(16),
-      color: AppColors.white,
+    return Padding(
+      padding: const EdgeInsets.only(top: 6, left: 4, right: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                width: 46,
-                height: 46,
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: fasting.kind == FastingKind.none
-                      ? AppColors.mint
-                      : AppColors.amberSoft,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Image.asset(
-                  fasting.kind == FastingKind.none
-                      ? 'assets/icons/act_sahur.png'
-                      : 'assets/icons/act_full_fast.png',
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      fasting.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w900,
-                        color: AppColors.ink,
-                      ),
-                    ),
-                    const SizedBox(height: 1),
-                    Text(
-                      fasting.subtitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: kCaptionStyle,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: active ? AppColors.mint : AppColors.amber,
-                foregroundColor:
-                    active ? AppColors.tealDark : const Color(0xFF4A3000),
-                minimumSize: const Size(0, 50),
-              ),
-              onPressed: () {
-                HapticFeedback.mediumImpact();
-                state.setFastingMode(
-                  today,
-                  active ? FastingMode.none : FastingMode.full,
-                );
-              },
-              child: Text(
-                active ? 'Alhamdulillah, aku berpuasa!' : 'Aku Puasa Hari Ini!',
-              ),
+          Text(
+            _dateLabel,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w900,
+              color: AppColors.ink,
             ),
           ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: _ModeChip(
-                  label: 'Puasa Penuh',
-                  image: 'assets/icons/act_full_fast.png',
-                  selected: mode == FastingMode.full,
-                  onTap: () => state.setFastingMode(today, FastingMode.full),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _ModeChip(
-                  label: 'Setengah Hari',
-                  image: 'assets/icons/act_half_fast.png',
-                  selected: mode == FastingMode.half,
-                  badge: 'latihan',
-                  onTap: () => state.setFastingMode(today, FastingMode.half),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 26,
-                height: 26,
-                padding: const EdgeInsets.all(2),
-                decoration: const BoxDecoration(
-                  color: AppColors.skySoft,
-                  shape: BoxShape.circle,
-                ),
-                child: Image.asset('assets/icons/nav_stars.png'),
-              ),
-              const SizedBox(width: 8),
-              const Expanded(
-                child: Text(
-                  'Anak hebat boleh belajar puasa setengah hari dulu lho!',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    height: 1.4,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.inkSoft,
-                  ),
-                ),
-              ),
-            ],
+          const SizedBox(height: 2),
+          Text(
+            hijri.shortLabel,
+            style: kCaptionStyle,
           ),
         ],
       ),
@@ -991,143 +621,201 @@ class _FastingSection extends StatelessWidget {
   }
 }
 
-class _ModeChip extends StatelessWidget {
-  final String label;
-  final String image;
-  final bool selected;
-  final String? badge;
-  final VoidCallback onTap;
+/// Kartu lokasi: nama kota + sumber perhitungan (mis. "KEMENAG Depok").
+class _LocationCard extends StatelessWidget {
+  final City city;
+  final String methodLabel;
 
-  const _ModeChip({
-    required this.label,
-    required this.image,
-    required this.selected,
-    required this.onTap,
-    this.badge,
+  const _LocationCard({required this.city, required this.methodLabel});
+
+  @override
+  Widget build(BuildContext context) {
+    return SoftCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Row(
+        children: [
+          const Icon(Icons.place_rounded, color: AppColors.tealDark, size: 22),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Kota ${city.name}, Indonesia',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+                color: AppColors.ink,
+              ),
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: AppColors.mint,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              'KEMENAG ${city.name}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w900,
+                color: AppColors.tealDark,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Kartu daftar waktu sholat: Subuh, Terbit, Dzuhur, Ashar, Maghrib, Isya.
+/// Baris yang sedang berlaku diberi label "Sekarang", sholat berikutnya
+/// diberi hitung mundur.
+class _PrayerTimesCard extends StatelessWidget {
+  final Map<String, DateTime> times;
+  final String? nextKey;
+  final AppState state;
+  final DateTime today;
+  final FastingInfo fasting;
+
+  const _PrayerTimesCard({
+    required this.times,
+    required this.nextKey,
+    required this.state,
+    required this.today,
+    required this.fasting,
   });
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Stack(
-        clipBehavior: Clip.none,
+    return SoftCard(
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
+      child: Column(
         children: [
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-            decoration: BoxDecoration(
-              color: selected ? AppColors.mint : Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: selected ? AppColors.teal : AppColors.border,
-                width: selected ? 2.5 : 1.6,
+          for (final key in PrayerTimes.order)
+            if (times[key] != null)
+              _TimeRow(
+                labelKey: key,
+                label: PrayerTimes.labels[key] ?? key,
+                time: times[key]!,
+                isNext: nextKey == key,
+                dim: key == 'imsak' || key == 'sunrise',
               ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TimeRow extends StatelessWidget {
+  final String labelKey;
+  final String label;
+  final DateTime time;
+  final bool isNext;
+  final bool dim;
+
+  const _TimeRow({
+    required this.labelKey,
+    required this.label,
+    required this.time,
+    this.isNext = false,
+    this.dim = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    // Baris "Sekarang": waktu sudah lewat tapi sholat berikutnya belum.
+    final isCurrent = !isNext &&
+        !dim &&
+        kPrayerKeys.contains(labelKey) &&
+        time.isBefore(now);
+
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      decoration: BoxDecoration(
+        color: (isNext || isCurrent) ? AppColors.mint : Colors.transparent,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: kPrayerTileColor[labelKey] ?? AppColors.mint,
+              borderRadius: BorderRadius.circular(14),
             ),
-            child: Row(
-              children: [
-                Image.asset(image, width: 24, height: 24),
-                const SizedBox(width: 7),
-                Expanded(
-                  child: Text(
+            child: Image.asset(kPrayerIcon[labelKey] ?? kPrayerIcon['dhuhr']!),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Row(
+                children: [
+                  Text(
                     label,
                     maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w800,
-                      color: selected ? AppColors.tealDark : AppColors.ink,
+                      fontSize: 15,
+                      fontWeight:
+                          (isNext || isCurrent) ? FontWeight.w900 : FontWeight.w700,
+                      color: dim ? AppColors.inkSoft : AppColors.ink,
                     ),
                   ),
-                ),
-              ],
-            ),
-          ),
-          if (badge != null)
-            Positioned(
-              top: -7,
-              right: 4,
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                decoration: BoxDecoration(
-                  color: AppColors.sky,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  badge!,
-                  style: const TextStyle(
-                    fontSize: 8.5,
-                    fontWeight: FontWeight.w900,
-                    color: Colors.white,
-                  ),
-                ),
+                  if (isCurrent) ...[
+                    const SizedBox(width: 8),
+                    const Pill(
+                      label: 'Sekarang',
+                      background: AppColors.amber,
+                      foreground: Color(0xFF4A3000),
+                    ),
+                  ] else if (isNext) ...[
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'dalam ${_timeLeft(now)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.tealDark,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
+          ),
+          Text(
+            formatClock(time),
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w900,
+              color: dim ? AppColors.inkSoft : AppColors.ink,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
         ],
       ),
     );
   }
-}
 
-class _LevelCard extends StatelessWidget {
-  final AppState state;
-
-  const _LevelCard({required this.state});
-
-  @override
-  Widget build(BuildContext context) {
-    final intoLevel = state.totalStars % 10;
-    return SoftCard(
-      color: AppColors.amberSoft,
-      borderColor: const Color(0xFFFFE2A6),
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Image.asset('assets/icons/badge_first_star.png',
-                  width: 42, height: 42),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${state.levelTitle} · Level ${state.level}',
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w900,
-                        color: AppColors.ink,
-                      ),
-                    ),
-                    Text(
-                      '${state.totalStars} bintang terkumpul',
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.amberDeep,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          KidProgress(value: intoLevel / 10),
-          const SizedBox(height: 6),
-          Text(
-            'Kurang ${10 - intoLevel} ⭐ lagi untuk Level ${state.level + 1}!',
-            style: const TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w800,
-              color: AppColors.amberDeep,
-            ),
-          ),
-        ],
-      ),
-    );
+  String _timeLeft(DateTime now) {
+    final diff = time.difference(now);
+    if (diff.isNegative) return '...';
+    final h = diff.inHours;
+    final m = diff.inMinutes % 60;
+    if (h > 0) return '${h}j ${m}m';
+    return '${m}m ${diff.inSeconds % 60}s';
   }
 }
