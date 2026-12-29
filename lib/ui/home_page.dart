@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../core/cities.dart';
 import '../core/fasting.dart';
 import '../core/hijri_date.dart';
 import '../core/next_prayer.dart';
@@ -296,6 +297,59 @@ class _PrayerChecklist extends StatelessWidget {
               ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// Chip sholat yang bisa dicentang di beranda.
+class _Chip extends StatelessWidget {
+  final String label;
+  final String image;
+  final bool done;
+  final VoidCallback onTap;
+
+  const _Chip({
+    required this.label,
+    required this.image,
+    required this.done,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+        decoration: BoxDecoration(
+          color: done ? AppColors.teal : Colors.white,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: done ? AppColors.teal : AppColors.border,
+            width: 1.5,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Image.asset(image, width: 20, height: 20),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: done ? Colors.white : AppColors.ink,
+              ),
+            ),
+            if (done) ...[
+              const SizedBox(width: 4),
+              const Icon(Icons.check_rounded, size: 14, color: Colors.white),
+            ],
+          ],
+        ),
       ),
     );
   }
