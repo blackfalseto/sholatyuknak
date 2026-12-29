@@ -55,7 +55,7 @@ void main() {
     });
   });
 
-  testWidgets('Seksi backfill muncul di beranda saat ada hari terlewat',
+  testWidgets('Seksi backfill muncul di tab Jadwal saat ada hari terlewat',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
     final state = AppState(
@@ -68,8 +68,12 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 100));
 
+    // Seksi "Lupa centang?" hanya ada di tab Jadwal, bukan Beranda.
+    expect(find.text('Lupa centang?'), findsNothing);
+    await tester.tap(find.byKey(ValueKey('nav-Jadwal')));
+    await tester.pump(const Duration(milliseconds: 350));
+
     // Hari ini belum ada centang: kemarin otomatis dianggap terlewat.
-    // Beranda baru menampilkannya di bawah checklist (perlu scroll).
     final lupa = find.text('Lupa centang?');
     if (lupa.evaluate().isNotEmpty) {
       await tester.ensureVisible(lupa);
@@ -103,12 +107,22 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
 
     // Seksi "Lupa centang?" menampilkan tombol Isi untuk 2 hari terlewat.
-    // Beranda baru: bagian ini di bawah, perlu di-scroll dulu.
+    // Sekarang ada di tab Jadwal, bukan Beranda.
+    await tester.tap(find.byKey(ValueKey('nav-Jadwal')));
+    await tester.pump(const Duration(milliseconds: 350));
     final yesterday = state.today.subtract(const Duration(days: 1));
     final isiBtn = find.text('Isi');
     if (isiBtn.evaluate().isNotEmpty) {
       await tester.ensureVisible(isiBtn.first);
       await tester.pump(const Duration(milliseconds: 150));
+    } else {
+      for (var i = 0; i < 5; i++) {
+        await tester.drag(find.byType(ListView), const Offset(0, -400));
+        await tester.pump(const Duration(milliseconds: 150));
+        if (find.text('Isi').evaluate().isNotEmpty) break;
+      }
+    }
+    if (isiBtn.evaluate().isNotEmpty) {
       await tester.tap(isiBtn.first, warnIfMissed: false);
       await tester.pumpAndSettle(const Duration(milliseconds: 300));
     }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/fasting.dart';
 import '../core/hijri_date.dart';
 import '../core/prayer_times.dart';
 import '../core/theme.dart';
@@ -338,6 +339,11 @@ class _TodayChecklist extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final pending = state
+        .backfillDays()
+        .where((d) => kPrayerKeys.any((k) => !state.isPrayerDone(k, d)))
+        .toList();
+
     return SoftCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -362,7 +368,317 @@ class _TodayChecklist extends StatelessWidget {
                 ),
             ],
           ),
+          if (pending.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            const Row(
+              children: [
+                Icon(Icons.history_rounded,
+                    size: 16, color: Color(0xFFB25E00)),
+                SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'Lupa centang?',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w900,
+                      color: AppColors.ink,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 2),
+            const Text(
+              'Boleh isi sholat 2 hari terakhir di sini.',
+              style: kCaptionStyle,
+            ),
+            const SizedBox(height: 8),
+            for (final date in pending)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: _BackfillDayRow(date: date),
+              ),
+          ],
         ],
+      ),
+    );
+  }
+}
+
+class _BackfillDayRow extends StatelessWidget {
+  final DateTime date;
+
+  const _BackfillDayRow({required this.date});
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final label = _dayLabel(date, state.today);
+    final done = kPrayerKeys.where((k) => state.isPrayerDone(k, date)).length;
+    final fasting = state.isFasting(date);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border, width: 1.2),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w900,
+                    color: AppColors.ink,
+                  ),
+                ),
+                Text(
+                  '$done/5 sholat${fasting ? ' · puasa' : ''}',
+                  style: kCaptionStyle,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.amber,
+              foregroundColor: const Color(0xFF4A3000),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              minimumSize: const Size(0, 40),
+            ),
+            onPressed: () => _openBackfillSheet(context),
+            child: const Text(
+              'Isi',
+              style: TextStyle(fontWeight: FontWeight.w900),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _openBackfillSheet(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _BackfillSheet(date: date),
+    );
+  }
+}
+
+String _dayLabel(DateTime date, DateTime today) {
+  final diff = today.difference(date).inDays;
+  if (diff == 1) return 'Kemarin';
+  if (diff == 2) return '2 hari lalu';
+  return '${weekdayName(date)}, ${date.day}/${date.month}';
+}
+
+/// Sheet isi sholat + puasa untuk satu hari yang terlewat.
+class _BackfillSheet extends StatelessWidget {
+  final DateTime date;
+
+  const _BackfillSheet({required this.date});
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final label = _dayLabel(date, state.today);
+
+    return Padding(
+      padding: const EdgeInsets.only(left: 14, right: 14, bottom: 14),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(18, 14, 18, 20),
+        decoration: BoxDecoration(
+          color: AppColors.mintSoft,
+          borderRadius: BorderRadius.circular(28),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Isi centang yang terlewat',
+                    style: kTitleStyle,
+                  ),
+                ),
+                Material(
+                  color: Colors.white,
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: () => Navigator.of(context).pop(),
+                    child: const Padding(
+                      padding: EdgeInsets.all(7),
+                      child: Icon(Icons.close_rounded,
+                          size: 20, color: AppColors.inkSoft),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              label,
+              style: kCaptionStyle,
+            ),
+            const SizedBox(height: 14),
+            ...kPrayerKeys.map(
+              (key) => _BackfillPrayerRow(prayerKey: key, date: date),
+            ),
+            const SizedBox(height: 8),
+            _BackfillFastingRow(date: date),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BackfillPrayerRow extends StatelessWidget {
+  final String prayerKey;
+  final DateTime date;
+
+  const _BackfillPrayerRow({required this.prayerKey, required this.date});
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final done = state.isPrayerDone(prayerKey, date);
+    final label = kPrayerShort[prayerKey] ?? prayerKey;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: GestureDetector(
+        onTap: () => state.togglePrayer(prayerKey, date),
+        behavior: HitTestBehavior.opaque,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: done ? AppColors.mint : Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: done ? AppColors.teal : AppColors.border,
+              width: 1.4,
+            ),
+          ),
+          child: Row(
+            children: [
+              Image.asset(
+                kPrayerIcon[prayerKey] ?? kPrayerIcon['fajr']!,
+                width: 26,
+                height: 26,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.ink,
+                  ),
+                ),
+              ),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: done ? AppColors.teal : Colors.white,
+                  border: Border.all(
+                    color: done ? AppColors.teal : AppColors.border,
+                    width: 1.6,
+                  ),
+                ),
+                child: Icon(
+                  Icons.check_rounded,
+                  size: 15,
+                  color: done ? Colors.white : AppColors.border,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BackfillFastingRow extends StatelessWidget {
+  final DateTime date;
+
+  const _BackfillFastingRow({required this.date});
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final active = state.fastingModeFor(date) != FastingMode.none;
+
+    return GestureDetector(
+      onTap: () => state.toggleFasting(date),
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: active ? AppColors.amber : Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: active ? AppColors.amberDeep : AppColors.border,
+            width: 1.4,
+          ),
+        ),
+        child: Row(
+          children: [
+            Image.asset(
+              active
+                  ? 'assets/icons/act_full_fast.png'
+                  : 'assets/icons/act_sahur.png',
+              width: 26,
+              height: 26,
+            ),
+            const SizedBox(width: 10),
+            const Expanded(
+              child: Text(
+                'Puasa hari ini',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.ink,
+                ),
+              ),
+            ),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              width: 24,
+              height: 24,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: active ? AppColors.amberDeep : Colors.white,
+                border: Border.all(
+                  color: active ? AppColors.amberDeep : AppColors.border,
+                  width: 1.6,
+                ),
+              ),
+              child: Icon(
+                Icons.check_rounded,
+                size: 15,
+                color: active ? Colors.white : AppColors.border,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
