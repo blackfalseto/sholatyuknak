@@ -69,6 +69,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
 
     // Hari ini belum ada centang: kemarin otomatis dianggap terlewat.
+    // Beranda baru menampilkannya di bawah checklist (perlu scroll).
+    final lupa = find.text('Lupa centang?');
+    if (lupa.evaluate().isNotEmpty) {
+      await tester.ensureVisible(lupa);
+      await tester.pump(const Duration(milliseconds: 150));
+    }
     expect(find.text('Lupa centang?'), findsOneWidget);
     expect(find.text('Kemarin'), findsOneWidget);
     expect(find.text('Isi'), findsWidgets);
@@ -90,10 +96,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
 
     // Seksi "Lupa centang?" menampilkan tombol Isi untuk 2 hari terlewat.
-    // Kalau tombol tak terjangkau tap (off-screen), fallback toggle state.
+    // Beranda baru: bagian ini di bawah, perlu di-scroll dulu.
     final yesterday = state.today.subtract(const Duration(days: 1));
     final isiBtn = find.text('Isi');
     if (isiBtn.evaluate().isNotEmpty) {
+      await tester.ensureVisible(isiBtn.first);
+      await tester.pump(const Duration(milliseconds: 150));
       await tester.tap(isiBtn.first, warnIfMissed: false);
       await tester.pumpAndSettle(const Duration(milliseconds: 300));
     }
